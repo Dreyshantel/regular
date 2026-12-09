@@ -108,14 +108,13 @@ func checkBooks(t *T, creator address, fans ...address) {
 // share realm state, and each one checks only what it added.
 var baseline int64
 
-
 // T is a tiny stand-in for testing.T: any failure aborts the filetest.
 type T struct{ name string }
 
-func (t *T) Helper()                         {}
-func (t *T) Fatal(args ...any)               { panic(t.name + ": " + ufmt.Sprint(args...)) }
-func (t *T) Fatalf(format string, a ...any)  { panic(t.name + ": " + ufmt.Sprintf(format, a...)) }
-func (t *T) Errorf(format string, a ...any)  { t.Fatalf(format, a...) }
+func (t *T) Helper()                        {}
+func (t *T) Fatal(args ...any)              { panic(t.name + ": " + ufmt.Sprint(args...)) }
+func (t *T) Fatalf(format string, a ...any) { panic(t.name + ": " + ufmt.Sprintf(format, a...)) }
+func (t *T) Errorf(format string, a ...any) { t.Fatalf(format, a...) }
 
 func main(cur realm) {
 	t := &T{"TestManyFansBooksBalance"}

@@ -396,6 +396,22 @@ func Claimable(creator address) int64 {
 	return total
 }
 
+// TierCount returns how many tiers creator has published, retired ones
+// included. Tier IDs run from 1 to TierCount.
+func TierCount(creator address) int {
+	cv := creators.Get(creator.String())
+	if cv == nil {
+		return 0
+	}
+	return len(cv.(*Creator).Tiers)
+}
+
+// RealmPath returns where Regulars is deployed, without the domain
+// (for example /r/tavern/regulars), for building links to it.
+func RealmPath() string {
+	return selfPath
+}
+
 // IsCreator reports whether addr has a creator page.
 func IsCreator(addr address) bool {
 	return creators.Has(addr.String())

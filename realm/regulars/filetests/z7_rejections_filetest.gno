@@ -108,14 +108,13 @@ func checkBooks(t *T, creator address, fans ...address) {
 // share realm state, and each one checks only what it added.
 var baseline int64
 
-
 // T is a tiny stand-in for testing.T: any failure aborts the filetest.
 type T struct{ name string }
 
-func (t *T) Helper()                         {}
-func (t *T) Fatal(args ...any)               { panic(t.name + ": " + ufmt.Sprint(args...)) }
-func (t *T) Fatalf(format string, a ...any)  { panic(t.name + ": " + ufmt.Sprintf(format, a...)) }
-func (t *T) Errorf(format string, a ...any)  { t.Fatalf(format, a...) }
+func (t *T) Helper()                        {}
+func (t *T) Fatal(args ...any)              { panic(t.name + ": " + ufmt.Sprint(args...)) }
+func (t *T) Fatalf(format string, a ...any) { panic(t.name + ": " + ufmt.Sprintf(format, a...)) }
+func (t *T) Errorf(format string, a ...any) { t.Fatalf(format, a...) }
 
 func main(cur realm) {
 	t := &T{"TestRejections"}
@@ -142,14 +141,14 @@ func main(cur realm) {
 	mustAbort(t, regulars.ErrBadPeriod, func() { regulars.AddTier(cross(cur), "fast", "", 1, "30s") })
 	mustAbort(t, regulars.ErrUnknownTier, func() { regulars.RetireTier(cross(cur), 9) })
 
-	attempt(10*gnot)
+	attempt(10 * gnot)
 	testing.SetRealm(testing.NewUserRealm(creator))
 	mustAbort(t, regulars.ErrSelfSubscribe, func() { regulars.Subscribe(cross(cur), creator, 1) })
 
-	attempt(9*gnot)
+	attempt(9 * gnot)
 	testing.SetRealm(testing.NewUserRealm(fan))
 	mustAbort(t, regulars.ErrUnderpaid, func() { regulars.Subscribe(cross(cur), creator, 1) })
-	attempt(10*gnot)
+	attempt(10 * gnot)
 	testing.SetRealm(testing.NewUserRealm(fan))
 	mustAbort(t, regulars.ErrUnknownCreator, func() { regulars.Subscribe(cross(cur), stranger, 1) })
 	mustAbort(t, regulars.ErrUnknownTier, func() { regulars.Subscribe(cross(cur), creator, 7) })
@@ -163,7 +162,7 @@ func main(cur realm) {
 	pay(fan, 10*gnot)
 	testing.SetRealm(testing.NewUserRealm(fan))
 	regulars.Subscribe(cross(cur), creator, 1)
-	attempt(10*gnot)
+	attempt(10 * gnot)
 	testing.SetRealm(testing.NewUserRealm(fan))
 	mustAbort(t, regulars.ErrAlreadyMember, func() { regulars.Subscribe(cross(cur), creator, 1) })
 	noPay()
