@@ -139,7 +139,7 @@ func main(cur realm) {
 	for _, want := range []string{
 		"Supporter · 10 GNOT per 30 days",
 		"$help&func=Subscribe&creator=" + creator.String() + "&tierID=1&.send=10000000ugnot",
-		"1 active members",
+		"1 active member ·",
 	} {
 		if !strings.Contains(page, want) {
 			t.Fatalf("creator page missing %q:\n%s", want, page)

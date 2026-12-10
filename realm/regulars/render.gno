@@ -63,7 +63,7 @@ func renderCreator(addr address) string {
 	if c.Bio != "" {
 		b.WriteString(escape(c.Bio) + "\n\n")
 	}
-	b.WriteString("`" + c.Addr.String() + "` · " + strconv.Itoa(MemberCount(c.Addr)) + " active members · " +
+	b.WriteString("`" + c.Addr.String() + "` · " + plural(MemberCount(c.Addr), "active member") + " · " +
 		formatGNOT(c.claimed) + " paid out\n\n")
 
 	b.WriteString("## Tiers\n\n")
@@ -77,9 +77,9 @@ func renderCreator(addr address) string {
 		if t.Description != "" {
 			b.WriteString(escape(t.Description) + "\n\n")
 		}
-		b.WriteString("[Join for one " + formatPeriod(t.Period) + "](" +
+		b.WriteString("[Join " + escape(t.Name) + "](" +
 			txURL("Subscribe", "creator="+c.Addr.String()+"&tierID="+strconv.Itoa(t.ID)+"&.send="+strconv.FormatInt(t.Price, 10)+denom) +
-			") · tier " + strconv.Itoa(t.ID) + "\n\n")
+			") · pays for the first " + formatPeriod(t.Period) + "; send more to prepay longer · tier " + strconv.Itoa(t.ID) + "\n\n")
 	}
 	if !hasOpen {
 		b.WriteString("No open tiers yet.\n\n")
@@ -177,4 +177,11 @@ func escape(s string) string {
 		"\n", " ", "|", "\\|", "[", "\\[", "]", "\\]", "<", "&lt;", ">", "&gt;", "`", "'",
 	)
 	return r.Replace(s)
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return strconv.Itoa(n) + " " + word + "s"
 }

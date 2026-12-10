@@ -16,7 +16,7 @@ Built for the [Gnome Tavern hackathon](https://dorahacks.io/hackathon/gnome-tave
 
 - Live on Onyx testnet: `https://onyx.testnets.gno.land/r/<deployer>/regulars` _(link added after deploy)_
 - Demo realm that uses it: `https://onyx.testnets.gno.land/r/<deployer>/backroom`
-- Demo video: _(link added after recording)_
+- Demo video: _(link added after recording; script in [docs/DEMO.md](docs/DEMO.md))_
 
 ## Why
 
@@ -114,7 +114,15 @@ Packages deploy under your address namespace (`gno.land/r/<your-address>/...`), 
 ./scripts/deploy.sh mykey             # Onyx testnet (onyx-1) by default
 ```
 
-On Onyx, new packages start inert for a few seconds until the network's approver enables them; the script waits for that.
+On Onyx, new packages start inert for a few seconds until the network's approver enables them; the script waits for that. Deploying both packages uses about 63 million gas and locks roughly 8 GNOT of storage deposit, so have 20 GNOT or more on the key.
+
+To fill the live pages for a demo (a creator with two 10-minute tiers, a VIP booth and a fan who has joined and posted):
+
+```sh
+./scripts/demo.sh <deployer-address> <creator-key> <fan-key>
+```
+
+The deploy and demo scripts were run end to end against a local `gnoland` node on v1.8.1-rc.1, the version Onyx runs.
 
 ## Try it on gnoweb
 
@@ -132,6 +140,10 @@ realm/
   backroom/      demo realm gated by regulars.IsMember
 scripts/
   deploy.sh      deploy both to a network under your address
+  demo.sh        seed a creator, tiers and a fan for a live demo
+docs/
+  DEMO.md        demo video script
+  SUBMISSION.md  hackathon write-up
 ```
 
 ## License

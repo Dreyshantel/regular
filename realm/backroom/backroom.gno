@@ -161,7 +161,12 @@ func renderRoom(creator address) string {
 	}
 	var b strings.Builder
 	b.WriteString("# " + clean(regulars.CreatorName(creator)) + "'s backroom\n\n")
-	b.WriteString(strconv.Itoa(regulars.MemberCount(creator)) + " regulars · [become one](" + regulars.RealmPath() + ":c/" + creator.String() + ") · " +
+	n := regulars.MemberCount(creator)
+	word := " regulars"
+	if n == 1 {
+		word = " regular"
+	}
+	b.WriteString(strconv.Itoa(n) + word + " · [become one](" + regulars.RealmPath() + ":c/" + creator.String() + ") · " +
 		"[say something](" + selfPath + "$help&func=Say&creator=" + creator.String() + ")")
 	r := roomOf(creator)
 	if r != nil && r.VIPTier > 0 {

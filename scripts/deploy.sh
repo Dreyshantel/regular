@@ -11,8 +11,10 @@ set -euo pipefail
 KEY="${1:?usage: deploy.sh <key-name> [chain-id] [remote]}"
 CHAIN_ID="${2:-onyx-1}"
 REMOTE="${3:-https://rpc.onyx.testnets.gno.land:443}"
-GAS_FEE="${GAS_FEE:-2000000ugnot}"
-GAS_WANTED="${GAS_WANTED:-50000000}"
+GAS_FEE="${GAS_FEE:-5000000ugnot}"
+GAS_WANTED="${GAS_WANTED:-100000000}"
+# Optional: GNOKEY_HOME=<dir> for a non-default keybase, PASSWORD_STDIN=1 to
+# read the key password from stdin (for CI; interactive use prompts instead).
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ADDR="$(gnokey list ${GNOKEY_HOME:+-home "$GNOKEY_HOME"} | awk -v k="$KEY" '$2==k {for(i=1;i<=NF;i++) if ($i=="addr:") {print $(i+1)}}')"
@@ -32,7 +34,7 @@ find "$BUILD" -name '*.bak' -delete
 # Filetests are not needed on chain.
 rm -rf "$BUILD/regulars/filetests" "$BUILD/backroom/filetests"
 
-for pkg in regulars backroom; do
+for pkg in ${PKGS:-regulars backroom}; do
   echo "--- addpkg $NS/$pkg"
   gnokey maketx addpkg \
     -pkgpath "$NS/$pkg" \
@@ -43,10 +45,11 @@ for pkg in regulars backroom; do
     -remote "$REMOTE" \
     -broadcast \
     ${GNOKEY_HOME:+-home "$GNOKEY_HOME"} \
+    ${PASSWORD_STDIN:+-insecure-password-stdin} \
     "$KEY"
   # New packages on onyx start "inert" until the approvals oracle enables them.
   for i in $(seq 1 30); do
-    status="$(gnokey query vm/qpkgmeta_json -data "$NS/$pkg" -remote "$REMOTE" 2>/dev/null | grep -o '"status":"[a-z]*"' || true)"
+    status="$(gnokey query vm/qpkgmeta_json -data "$NS/$pkg" -remote "$REMOTE" </dev/null 2>/dev/null | grep -o '"status":"[a-z]*"' || true)"
     echo "    $status"
     [[ "$status" == *live* ]] && break
     sleep 4
