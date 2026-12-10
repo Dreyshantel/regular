@@ -20,3 +20,16 @@ gno test -v ./dropproof
 journeys: each sets the calling user with `testing.SetRealm`, simulates the
 coins sent with a call with `testing.SetOriginSend` + `testing.IssueCoins`,
 and checks real balances moved by the realm's banker.
+
+## Check the wallet path before building the UI
+
+`../spike/adena-check.html` makes real Adena calls against the deployed
+realm: connect, switch to Onyx, create a project, accept it from a second
+account, fund it with GNOT in the call's `send` field, and read the result
+straight from the RPC in the browser. Serve it over http so the Adena
+extension can inject into the page, for example from the `dropproof` folder:
+
+```sh
+npx --yes http-server spike -p 8080
+# then open http://localhost:8080/adena-check.html
+```

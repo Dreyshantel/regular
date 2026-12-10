@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DropProof: Adena and RPC check</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; color: #1a1a1a; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  p.lead { color: #555; margin-top: 0; }
+  fieldset { border: 1px solid #ddd; border-radius: 8px; margin: 16px 0; padding: 12px 16px; }
+  legend { font-weight: 600; padding: 0 6px; }
+  label { display: block; margin: 6px 0 2px; font-size: 13px; color: #444; }
+  input { width: 100%; box-sizing: border-box; padding: 6px 8px; font: 13px ui-monospace, monospace; border: 1px solid #ccc; border-radius: 6px; }
+  button { margin: 8px 8px 0 0; padding: 7px 14px; border-radius: 6px; border: 1px solid #1f5fbf; background: #2b6fd6; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: wait; }
+  pre { background: #f6f6f6; border-radius: 6px; padding: 10px; white-space: pre-wrap; word-break: break-all; font-size: 12px; max-height: 360px; overflow: auto; }
+  .ok { color: #137a2b; } .bad { color: #b3261e; }
+</style>
+</head>
+<body>
+<h1>DropProof: Adena and RPC check</h1>
+<p class="lead">Proves the three assumptions the web app depends on, with real testnet transactions:
+(1) Adena connects and reaches Onyx, (2) a realm call can carry GNOT in <code>send</code>,
+(3) the browser can read realm state straight from the RPC (no backend). Nothing here is simulated.</p>
+
+<fieldset>
+  <legend>Settings</legend>
+  <label>Realm path (from scripts/deploy.sh)</label>
+  <input id="pkg" placeholder="gno.land/r/g1.../dropproof">
+  <label>Chain ID</label>
+  <input id="chain" value="onyx-1">
+  <label>RPC URL</label>
+  <input id="rpc" value="https://rpc.onyx.testnets.gno.land:443">
+</fieldset>
+
+<fieldset>
+  <legend>1. Wallet</legend>
+  <button id="connect">Connect Adena</button>
+  <button id="network">Check / switch network</button>
+</fieldset>
+
+<fieldset>
+  <legend>2. Transactions (connect as client, then as freelancer)</legend>
+  <label>Freelancer address (a second Adena account)</label>
+  <input id="freelancer" placeholder="g1...">
+  <button id="create">Create test project (as client)</button>
+  <label>Project ID</label>
+  <input id="pid" placeholder="filled in after create">
+  <button id="accept">Accept (as freelancer)</button>
+  <button id="fund">Fund milestone 1 with 0.1 GNOT (as client)</button>
+</fieldset>
+
+<fieldset>
+  <legend>3. Read from RPC in the browser</legend>
+  <button id="read">Read project JSON</button>
+</fieldset>
+
+<pre id="log">Log</pre>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const AMOUNT = 100000; // ugnot = 0.1 GNOT
+let account = null;
+
+function log(msg, cls) {
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+  $('log').appendChild(line);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+function show(label, obj) { log(label + ': ' + JSON.stringify(obj)); }
+
+function adena() {
+  if (!window.adena) { log('Adena is not installed in this browser (window.adena missing).', 'bad'); throw new Error('no adena'); }
+  return window.adena;
+}
+
+async function guarded(btn, fn) {
+  btn.disabled = true;
+  try { await fn(); } catch (e) { log('Error: ' + (e && e.message ? e.message : JSON.stringify(e)), 'bad'); }
+  finally { btn.disabled = false; }
+}
+
+$('connect').onclick = (e) => guarded(e.target, async () => {
+  const a = adena();
+  show('AddEstablish', await a.AddEstablish('DropProof'));
+  const acc = await a.GetAccount();
+  show('GetAccount', acc);
+  if (acc.status === 'success') {
+    account = acc.data;
+    log('Connected as ' + account.address + ' on ' + account.chainId, 'ok');
+  }
+  a.On('changedAccount', (addr) => { log('Account changed to ' + addr); account = null; });
+  a.On('changedNetwork', (net) => { log('Network changed to ' + JSON.stringify(net)); });
+});
+
+$('network').onclick = (e) => guarded(e.target, async () => {
+  const a = adena();
+  const want = $('chain').value.trim();
+  const net = await a.GetNetwork();
+  show('GetNetwork', net);
+  if (net.data && net.data.chainId === want) { log('Already on ' + want, 'ok'); return; }
+  let res = await a.SwitchNetwork(want);
+  show('SwitchNetwork', res);
+  if (res.type === 'UNADDED_NETWORK') {
+    show('AddNetwork', await a.AddNetwork({ chainId: want, rpcUrl: $('rpc').value.trim(), chainName: 'Onyx testnet' }));
+    res = await a.SwitchNetwork(want);
+    show('SwitchNetwork', res);
+  }
+  if (res.status === 'success') log('Now on ' + want, 'ok');
+});
+
+async function call(func, args, send) {
+  if (!account) throw new Error('connect first');
+  const res = await adena().DoContract({
+    messages: [{
+      type: '/vm.m_call',
+      value: { caller: account.address, send: send || '', pkg_path: $('pkg').value.trim(), func, args },
+    }],
+    memo: 'dropproof adena check',
+  });
+  show(func, res);
+  if (res.status === 'success') log(func + ' succeeded at height ' + res.data.height + ', tx ' + res.data.hash, 'ok');
+  else log(func + ' failed: ' + res.type + ' ' + res.message, 'bad');
+  return res;
+}
+
+$('create').onclick = (e) => guarded(e.target, async () => {
+  const res = await call('CreateProject', [
+    'Adena check ' + new Date().toISOString().slice(0, 16),
+    'Created by spike/adena-check.html',
+    $('freelancer').value.trim(),
+    'Check milestone:' + AMOUNT + ':1d',
+    '1d',
+    '',
+  ]);
+  if (res.status === 'success') {
+    const count = await qeval('ProjectCount()');
+    const id = (count.match(/\((\d+) int\)/) || [])[1];
+    if (id) { $('pid').value = id; log('Project ID ' + id, 'ok'); }
+  }
+});
+
+$('accept').onclick = (e) => guarded(e.target, () => call('AcceptProject', [$('pid').value.trim()]));
+
+$('fund').onclick = (e) => guarded(e.target, async () => {
+  const res = await call('FundMilestone', [$('pid').value.trim(), '0'], AMOUNT + 'ugnot');
+  if (res.status === 'success') {
+    const state = await qeval('MilestoneState(' + $('pid').value.trim() + ',0)');
+    log('Milestone state on chain: ' + state, state.includes('funded') ? 'ok' : 'bad');
+  }
+});
+
+// Read-only query through Tendermint JSON-RPC abci_query, straight from the browser.
+async function qeval(expr) {
+  const data = btoa(unescape(encodeURIComponent($('pkg').value.trim() + '.' + expr)));
+  const resp = await fetch($('rpc').value.trim(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'abci_query', params: { path: 'vm/qeval', data } }),
+  });
+  const body = await resp.json();
+  const r = body.result && body.result.response && body.result.response.ResponseBase;
+  if (!r) throw new Error('unexpected RPC reply ' + JSON.stringify(body).slice(0, 300));
+  if (r.Error) throw new Error('query error ' + JSON.stringify(r.Error) + ' ' + (r.Log || ''));
+  return decodeURIComponent(escape(atob(r.Data)));
+}
+
+$('read').onclick = (e) => guarded(e.target, async () => {
+  const out = await qeval('GetProjectJSON(' + ($('pid').value.trim() || '1') + ')');
+  log('Raw qeval result: ' + out.slice(0, 200) + (out.length > 200 ? '…' : ''));
+  // qeval prints ("<json>" string); strip the wrapper and parse.
+  const m = out.match(/^\("([\s\S]*)" string\)\s*$/);
+  if (!m) { log('Could not unwrap the result; format differs from expected.', 'bad'); return; }
+  const project = JSON.parse(JSON.parse('"' + m[1] + '"'));
+  show('Parsed project', { id: project.id, status: project.status, milestones: project.milestones.map((x) => x.state) });
+  log('Browser read the realm directly from RPC: no backend needed.', 'ok');
+});
+</script>
+</body>
